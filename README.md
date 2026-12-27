@@ -1,20 +1,42 @@
-# ChatGPT Demo
+# The Error Atelier — エラー解説 AI
 
-ChatGPT Demoは、ユーザーが質問を入力し、GPT-3を利用して答えを得るシンプルなアプリケーションです。
+英語のエラーメッセージやスタックトレースを貼ると、**原因・場所・直し方**と修正コードの差分を日本語で返すアプリです。
+クリーム色の紙に真鍮の歯車が置かれた「工房」の雰囲気で、回答を作っている間は歯車が噛み合って回ります。
 
-## 技術的な特徴
+## 技術構成
 
-- **Next.js**: フロントエンドフレームワークとしてNext.jsを使用しています。
-- **TypeScript**: ソースコードはTypeScriptで書かれており、型安全とコードの可読性を向上させています。
-- **Rust**: バックエンドはRustで実装されており、高速で安全なパフォーマンスが期待できます。
-- **Actix Web**: RustのWebフレームワークであるActix Webを利用して、バックエンドのAPIサーバーを構築しています。
-- **OpenAI GPT-3**: OpenAIのGPT-3 APIを利用して、質問に対する答えを生成しています。
+- **Next.js / TypeScript**: 画面と API ルート（`/api/explain`）
+- **Three.js**: ヒーローの真鍮の歯車（PBR の金属表現・影・噛み合う回転、スクロールとマウスに反応）
+- **GSAP + ScrollTrigger**: スクロールに合わせた表示
+- **Rust / Actix Web**: バックエンド API（`/explain`）。OpenAI の Chat Completions API を呼び、JSON で解説を返す
 
-## セットアップ方法
+```
+ブラウザ ──▶ Next.js (/api/explain) ──▶ Rust / Actix Web (/explain) ──▶ OpenAI API
+```
 
-1. リポジトリをクローンし、プロジェクトのルートディレクトリに移動します。
-2. フロントエンドとバックエンドの依存関係をインストールします。
-3. 環境変数を設定し、APIキーを含めます。
-4. バックエンドを起動し、フロントエンドを起動します。
-5. ブラウザでアプリケーションにアクセスします。
+## 起動方法
 
+1. バックエンド
+
+   ```bash
+   cd backend
+   # .env に API キーを書く（ログには出しません）
+   echo "OPENAI_API_KEY=sk-..." > .env
+   # 任意: 使うモデル（既定は gpt-4o-mini）
+   echo "OPENAI_MODEL=gpt-4o-mini" >> .env
+   cargo run
+   ```
+
+   `127.0.0.1:8081` で起動します（`BIND_ADDRESS` で変更可）。以前の `CHATGPT_API_KEY` も読み込めます。
+
+2. フロントエンド
+
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+   バックエンドの URL を変える場合は `BACKEND_URL` を設定します。
+
+3. ブラウザで http://localhost:3000 を開き、エラーを貼って「解説する」を押します。
