@@ -1,0 +1,85 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 0 8px;
+}
+
+.svg {
+  width: 220px;
+  height: auto;
+  filter: drop-shadow(0 6px 6px rgba(90, 60, 30, 0.25));
+}
+
+.spin,
+.spinReverse {
+  /* 歯数 20 / 12 の歯車は外形が上下左右に対称なので、外接矩形の中心 = 回転の中心 */
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.spin {
+  animation-name: turn;
+}
+
+.spinReverse {
+  animation-name: turnReverse;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes turnReverse {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+.label {
+  margin-top: 18px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.dots::after {
+  content: '';
+  display: inline-block;
+  width: 2.2em;
+  text-align: left;
+  animation: dots 1.6s steps(4, end) infinite;
+}
+
+@keyframes dots {
+  0% {
+    content: '';
+  }
+  25% {
+    content: '．';
+  }
+  50% {
+    content: '．．';
+  }
+  75% {
+    content: '．．．';
+  }
+}
+
+.sub {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin,
+  .spinReverse,
+  .dots::after {
+    animation: none;
+  }
+}
