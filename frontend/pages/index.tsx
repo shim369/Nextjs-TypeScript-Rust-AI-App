@@ -197,11 +197,9 @@ export default function Home() {
 
           <section id="report" ref={reportRef} className={styles.report}>
             <div className={styles.reportHead} data-reveal>
-              <span className={styles.roman}>II.</span>
-              <div>
-                <h2>診断書</h2>
-                <p>スクロールに合わせて歯車が噛み合い、解説が一行ずつ組み上がります。</p>
-              </div>
+              <p className={styles.kicker}>II.　DIAGNOSIS</p>
+              <h2>診断書</h2>
+              <p className={styles.reportLead}>スクロールに合わせて歯車が噛み合い、解説が一行ずつ組み上がります。</p>
             </div>
 
             <div className={styles.reportBody}>
