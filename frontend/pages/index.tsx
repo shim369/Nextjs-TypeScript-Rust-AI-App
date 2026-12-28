@@ -134,7 +134,7 @@ export default function Home() {
         <main>
           <section className={styles.hero}>
             <div className={styles.heroText}>
-              <p className={styles.kicker}>ERROR EXPLAINER</p>
+              <p className={styles.kicker}>I.　ERROR EXPLAINER</p>
               <h1 className={styles.headline}>
                 <span>エラーを、</span>
                 <span>ていねいに</span>
