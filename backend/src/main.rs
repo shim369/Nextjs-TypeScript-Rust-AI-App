@@ -1,4 +1,4 @@
-use actix_web::{web, App, HttpRequest, HttpResponse, HttpServer, Responder};
+use actix_web::{App, HttpRequest, HttpResponse, HttpServer, Responder, web};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::env;
@@ -103,7 +103,8 @@ async fn explain(
             // API キーや入力本文はログに出さない
             eprintln!("explain failed: {}", e);
             HttpResponse::BadGateway().json(ErrorBody {
-                message: "解説を作れませんでした。しばらくしてからもう一度お試しください。".to_string(),
+                message: "解説を作れませんでした。しばらくしてからもう一度お試しください。"
+                    .to_string(),
             })
         }
     }
@@ -143,12 +144,13 @@ async fn fetch_explanation(state: &AppState, input: &str) -> Result<Explanation,
         .as_str()
         .ok_or_else(|| "no content in response".to_string())?;
 
-    serde_json::from_str::<Explanation>(content).map_err(|e| format!("invalid JSON from model: {}", e))
+    serde_json::from_str::<Explanation>(content)
+        .map_err(|e| format!("invalid JSON from model: {}", e))
 }
 
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
-    dotenv::from_path(".env").ok();
+    dotenvy::from_path(".env").ok();
 
     // OPENAI_API_KEY を優先し、なければ以前の名前 CHATGPT_API_KEY を使う
     let api_key = env::var("OPENAI_API_KEY")
