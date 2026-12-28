@@ -1,82 +1,93 @@
-# The Error Atelier — エラー解説 AI
+# The Error Atelier
 
-英語のエラーメッセージやスタックトレースを貼ると、**原因・場所・直し方**と修正コードの差分を日本語で返すアプリです。
-クリーム色の紙に真鍮の歯車が置かれた「工房」の雰囲気で、回答を作っている間は歯車が噛み合って回ります。
+**English** | [日本語](README.ja.md)
 
-## 技術構成
+Paste an error message or a stack trace, and the app explains the **cause, location and fix** in Japanese, with a before/after code diff.
+A Next.js (TypeScript) frontend talks to a Rust (Actix Web) API, which calls the OpenAI API.
 
-- **Next.js / TypeScript**: 画面と API ルート（`/api/explain`）
-- **Three.js**: ヒーローの真鍮の歯車（PBR の金属表現・影・噛み合う回転、スクロールとマウスに反応）
-- **GSAP + ScrollTrigger**: スクロールに合わせた表示
-- **Rust / Actix Web**: バックエンド API（`/explain`）。OpenAI の Chat Completions API を呼び、JSON で解説を返す
+The page is designed as a workshop: brass gears drawn with three.js sit on cream paper, turn as you scroll, and speed up while an answer is being written.
 
-```
-ブラウザ ──▶ Next.js (/api/explain) ──▶ Rust / Actix Web (/explain) ──▶ OpenAI API
-```
+![Hero with the brass gears and the error form](docs/screenshot-hero.png)
 
-## 起動方法
+![A diagnosis with cause, location, fix and code diff (sample response)](docs/screenshot-report.png)
 
-1. バックエンド
-
-   ```bash
-   cd backend
-   # .env に API キーを書く（ログには出しません）
-   echo "OPENAI_API_KEY=sk-..." > .env
-   # 任意: 使うモデル（既定は gpt-4o-mini）
-   echo "OPENAI_MODEL=gpt-4o-mini" >> .env
-   cargo run
-   ```
-
-   `127.0.0.1:8081` で起動します（`BIND_ADDRESS` で変更可）。以前の `CHATGPT_API_KEY` も読み込めます。
-
-2. フロントエンド
-
-   ```bash
-   cd frontend
-   npm install
-   npm run dev
-   ```
-
-   バックエンドの URL を変える場合は `BACKEND_URL` を設定します。
-
-3. ブラウザで http://localhost:3000 を開き、エラーを貼って「解説する」を押します。
-
-## 公開する（画面は Vercel、Rust は Render）
-
-Vercel は Actix Web のように動き続けるサーバーを置けないため、Rust のバックエンドは Render に置きます。
-ブラウザは Vercel の `/api/explain` だけを呼び、そこから Render の Rust サーバーへ転送します。
+| | Stack |
+|---|---|
+| frontend | Next.js 16 (Pages Router) / React 19 / TypeScript 6 / three.js / GSAP (ScrollTrigger) / axios |
+| backend | Rust 1.101 (edition 2024) / Actix Web 4 / reqwest (rustls) / serde |
+| AI | OpenAI Chat Completions API (`gpt-4o-mini` by default, JSON output) |
+| Hosting | Vercel (frontend) / Render (backend, Docker) |
 
 ```
-ブラウザ ──▶ Vercel (Next.js, /api/explain) ──▶ Render (Rust, /explain) ──▶ OpenAI API
+Browser ──▶ Next.js (/api/explain) ──▶ Rust / Actix Web (/explain) ──▶ OpenAI API
 ```
 
-### 1. Render にバックエンドを置く
+The app has no database: errors and answers are not stored.
 
-1. Render にログインし、**New > Blueprint** でこのリポジトリを選ぶ（`render.yaml` が読み込まれる）
-2. `OPENAI_API_KEY` を聞かれたら、OpenAI の API キーを入れる
-3. 作成後、サービスの **Environment** に自動で作られた `BACKEND_TOKEN` の値を控える
-4. サービスの URL（例: `https://error-atelier-backend.onrender.com`）を控え、`/health` を開いて `ok` と出るか確かめる
+## Getting started
 
-無料プランは使われない時間が続くと止まり、次の 1 回目は起きるまで時間がかかることがあります。
+You need Node.js 20.19+, 22.13+ or 24+, Rust (rustup installs the version in `backend/rust-toolchain.toml`) and an OpenAI API key.
 
-### 2. Vercel に画面を置く
+```bash
+# backend (http://127.0.0.1:8081)
+cd backend
+cp .env.example .env   # set OPENAI_API_KEY
+cargo run
 
-1. Vercel の **Add New > Project** でこのリポジトリを選ぶ
-2. **Root Directory** を `frontend` にする
-3. **Environment Variables** に次の 2 つを入れる
-   - `BACKEND_URL`: Render のサービスの URL（末尾の `/` なし）
-   - `BACKEND_TOKEN`: Render で控えた値
-4. **Deploy** を押す
+# frontend (http://localhost:3000)
+cd frontend
+cp .env.example .env
+npm install
+npm run dev
+```
 
-`BACKEND_TOKEN` は、Vercel 以外から Render の API を直接呼ばれて OpenAI の料金を使われないための合言葉です。
-ローカルでは設定しなくても動きます。
+## Environment variables
 
-### 環境変数のまとめ
+`.env` files are not committed. Copy `.env.example` and adjust it.
 
-| 置き場所 | 名前 | 内容 |
+| File | Variable | Default | Description |
+|---|---|---|---|
+| `backend/.env` | `OPENAI_API_KEY` | (required) | OpenAI API key |
+| | `OPENAI_MODEL` | `gpt-4o-mini` | Model to use |
+| | `BACKEND_TOKEN` | (empty) | Shared secret. When set, `/explain` accepts only requests that carry it |
+| | `BIND_ADDRESS` | `127.0.0.1:8081` | Address to listen on. If it is not set but `PORT` is, the server listens on `0.0.0.0:PORT` |
+| `frontend/.env` | `BACKEND_URL` | `http://127.0.0.1:8081` | URL of the backend, without a trailing slash |
+| | `BACKEND_TOKEN` | (empty) | Same value as in the backend |
+
+## API (backend)
+
+| Method | Path | Description |
 |---|---|---|
-| Render | `OPENAI_API_KEY` | OpenAI の API キー |
-| Render | `OPENAI_MODEL` | 使うモデル（既定 `gpt-4o-mini`） |
-| Render | `BACKEND_TOKEN` | 合言葉（Render が自動で作る） |
-| Vercel | `BACKEND_URL` | Render のサービスの URL |
-| Vercel | `BACKEND_TOKEN` | Render と同じ合言葉 |
+| POST | `/explain` | Explain an error. Body: `{ "error": "..." }`, up to 8,000 characters |
+| GET | `/health` | Health check (`ok`) |
+
+`/explain` returns `error_type`, `cause`, `location`, `fix`, `code_before` and `code_after`. Errors are returned as `{"message": "..."}`.
+
+## Deployment
+
+### 1. Backend on Render
+
+1. In Render, choose **New > Blueprint** and select this repository. `render.yaml` is loaded.
+2. Enter your `OPENAI_API_KEY` when asked.
+3. Copy the generated `BACKEND_TOKEN` from the service's **Environment** page.
+4. Open `/health` on the service URL and check that it shows `ok`.
+
+On the free plan the service sleeps when idle, so the first request after a break can be slow.
+
+### 2. Frontend on Vercel
+
+1. Choose **Add New > Project**, select this repository and set **Root Directory** to `frontend`.
+2. Set `BACKEND_URL` (the Render URL) and `BACKEND_TOKEN` (the value copied above), then deploy.
+
+## Security
+
+- The OpenAI key stays in the Rust server and never reaches the browser
+- `BACKEND_TOKEN` stops others from calling the Render API directly and using up your OpenAI credit
+- Input length and body size are limited; keys and pasted errors are not written to the log by the app
+
+## Checks
+
+```bash
+cd backend && cargo fmt --check && cargo clippy --all-targets -- -D warnings
+cd frontend && npm run lint && npm run build
+```
