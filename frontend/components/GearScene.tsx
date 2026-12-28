@@ -19,6 +19,53 @@ const SPECS: GearSpec[] = [
 const ANGLES = [THREE.MathUtils.degToRad(-28), THREE.MathUtils.degToRad(48)]
 const THICKNESS = 0.12
 
+/** カメラを置く向き（見る点からカメラへ）。斜め上から見下ろす */
+const VIEW_DIR = new THREE.Vector3(0, 4.4, 3.7).normalize()
+/** キャンバスの端までの余白。1 より小さいほど余白が広い（マウスで傾けても切れないように） */
+const FIT_MARGIN = 0.84
+const LIGHT_POS = new THREE.Vector3(-2.5, 5, 2)
+
+/** 歯車と、その影が床に落ちる範囲の点（カメラの画角に収める対象） */
+function framingPoints(): THREE.Vector3[] {
+  const pts: THREE.Vector3[] = []
+  const toLight = LIGHT_POS.clone().normalize()
+  for (const p of gearTrain(0, SPECS, ANGLES)) {
+    const r = gearRadii(p.spec).tip + 0.02
+    for (let k = 0; k < 36; k++) {
+      const a = (k / 36) * Math.PI * 2
+      const x = p.center[0] + r * Math.cos(a)
+      const z = -(p.center[1] + r * Math.sin(a))
+      const top = new THREE.Vector3(x, THICKNESS * 2 + 0.02, z)
+      pts.push(new THREE.Vector3(x, 0, z), top)
+      // 影の先端（上面の点を光と逆向きに床まで伸ばした所）
+      pts.push(top.clone().addScaledVector(toLight, -top.y / toLight.y))
+    }
+  }
+  return pts
+}
+
+/** どの縦横比でも、歯車と影がキャンバスの中に収まる距離にカメラを置く */
+function fitCamera(camera: THREE.PerspectiveCamera, points: THREE.Vector3[]) {
+  const center = new THREE.Box3().setFromPoints(points).getCenter(new THREE.Vector3())
+  center.y = 0
+  const forward = VIEW_DIR.clone().negate()
+  const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize()
+  const up = new THREE.Vector3().crossVectors(right, forward)
+  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * FIT_MARGIN
+  const tanH = tanV * camera.aspect
+  let dist = 0
+  for (const p of points) {
+    const q = p.clone().sub(center)
+    const toward = q.dot(VIEW_DIR) // カメラに近い向きが正
+    dist = Math.max(dist, toward + Math.abs(q.dot(right)) / tanH, toward + Math.abs(q.dot(up)) / tanV)
+  }
+  camera.position.copy(center).addScaledVector(VIEW_DIR, dist)
+  camera.lookAt(center)
+  camera.near = Math.max(0.05, dist * 0.2)
+  camera.far = dist * 4
+  camera.updateProjectionMatrix()
+}
+
 function buildGearGeometry(spec: GearSpec): THREE.BufferGeometry {
   const outline = toothOutline(spec)
   const shape = new THREE.Shape()
@@ -107,9 +154,8 @@ export default function GearScene({ busy }: Props) {
     scene.environment = envTexture
 
     const camera = new THREE.PerspectiveCamera(32, mount.clientWidth / mount.clientHeight, 0.1, 50)
-    camera.position.set(1.0, 4.4, 3.5)
-    const target = new THREE.Vector3(1.0, 0, -0.2)
-    camera.lookAt(target)
+    const points = framingPoints()
+    fitCamera(camera, points)
 
     // 紙の上に落ちる影だけを描く床
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.ShadowMaterial({ opacity: 0.26 }))
@@ -118,7 +164,7 @@ export default function GearScene({ busy }: Props) {
     scene.add(floor)
 
     const key = new THREE.DirectionalLight(0xfff4e0, 2.2)
-    key.position.set(-2.5, 5, 2)
+    key.position.copy(LIGHT_POS)
     key.castShadow = true
     key.shadow.mapSize.set(2048, 2048)
     key.shadow.radius = 6
@@ -131,7 +177,11 @@ export default function GearScene({ busy }: Props) {
 
     const brass = new THREE.MeshStandardMaterial({ color: 0xd8b46a, metalness: 1, roughness: 0.3 })
 
+    // マウスで傾けるときは、歯車全体の真ん中を軸にする
+    const pivot = new THREE.Box3().setFromPoints(points).getCenter(new THREE.Vector3())
+    pivot.y = 0
     const root = new THREE.Group()
+    root.position.copy(pivot)
     scene.add(root)
     const gears = SPECS.map((spec) => {
       const g = buildGear(spec, brass)
@@ -162,7 +212,7 @@ export default function GearScene({ busy }: Props) {
       const h = mount.clientHeight
       renderer.setSize(w, h)
       camera.aspect = w / h
-      camera.updateProjectionMatrix()
+      fitCamera(camera, points)
     }
     const resizeObserver = new ResizeObserver(onResize)
     resizeObserver.observe(mount)
@@ -182,7 +232,7 @@ export default function GearScene({ busy }: Props) {
       const placed = gearTrain(angle, SPECS, ANGLES)
       placed.forEach((p, i) => {
         // 歯車は XZ 平面に寝ているので、平面上の (x, y) を (x, -z) に対応させる
-        gears[i].position.set(p.center[0], 0, -p.center[1])
+        gears[i].position.set(p.center[0] - pivot.x, 0, -p.center[1] - pivot.z)
         gears[i].rotation.y = p.rotation
       })
 
