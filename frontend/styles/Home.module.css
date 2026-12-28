@@ -206,7 +206,9 @@
 
 .canvas {
   width: 100%;
-  aspect-ratio: 76 / 64;
+  min-width: 0;
+  aspect-ratio: 16 / 11;
+  overflow: hidden;
 }
 
 .caption {
@@ -244,26 +246,14 @@
   scroll-margin-top: 24px;
 }
 
-.reportHead {
-  display: flex;
-  align-items: flex-start;
-  gap: 28px;
-}
-
-.roman {
-  font-size: 64px;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--brass);
-}
-
 .reportHead h2 {
+  margin-top: 24px;
   font-size: 44px;
   line-height: 1.1;
 }
 
-.reportHead p {
-  margin-top: 10px;
+.reportLead {
+  margin-top: 12px;
   font-size: 16px;
   color: var(--ink-soft);
 }
@@ -521,6 +511,10 @@
 
   .figure {
     order: -1;
+  }
+
+  .canvas {
+    aspect-ratio: 16 / 9;
   }
 
   .caption {
