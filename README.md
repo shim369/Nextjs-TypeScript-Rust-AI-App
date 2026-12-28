@@ -3,7 +3,7 @@
 **English** | [日本語](README.ja.md)
 
 Paste an error message or a stack trace, and the app explains the **cause, location and fix** in Japanese, with a before/after code diff.
-A Next.js (TypeScript) frontend talks to a Rust (Actix Web) API, which calls the OpenAI API.
+A Next.js (TypeScript) frontend talks to a Rust (Actix Web) API, which calls Google's Gemini API.
 
 The page is designed as a workshop: brass gears drawn with three.js sit on cream paper, turn as you scroll, and speed up while an answer is being written.
 
@@ -15,23 +15,23 @@ The page is designed as a workshop: brass gears drawn with three.js sit on cream
 |---|---|
 | frontend | Next.js 16 (Pages Router) / React 19 / TypeScript 6 / three.js / GSAP (ScrollTrigger) / axios |
 | backend | Rust 1.101 (edition 2024) / Actix Web 4 / reqwest (rustls) / serde |
-| AI | OpenAI Chat Completions API (`gpt-4o-mini` by default, JSON output) |
+| AI | Gemini API (`gemini-3.5-flash-lite` by default, JSON output; works on the Google AI Studio free tier) |
 | Hosting | Vercel (frontend) / Render (backend, Docker) |
 
 ```
-Browser ──▶ Next.js (/api/explain) ──▶ Rust / Actix Web (/explain) ──▶ OpenAI API
+Browser ──▶ Next.js (/api/explain) ──▶ Rust / Actix Web (/explain) ──▶ Gemini API
 ```
 
 The app has no database: errors and answers are not stored.
 
 ## Getting started
 
-You need Node.js 20.19+, 22.13+ or 24+, Rust (rustup installs the version in `backend/rust-toolchain.toml`) and an OpenAI API key.
+You need Node.js 20.19+, 22.13+ or 24+, Rust (rustup installs the version in `backend/rust-toolchain.toml`) and a Gemini API key. You can create one for free on the API Keys page of Google AI Studio.
 
 ```bash
 # backend (http://127.0.0.1:8081)
 cd backend
-cp .env.example .env   # set OPENAI_API_KEY
+cp .env.example .env   # set GEMINI_API_KEY
 cargo run
 
 # frontend (http://localhost:3000)
@@ -47,8 +47,8 @@ npm run dev
 
 | File | Variable | Default | Description |
 |---|---|---|---|
-| `backend/.env` | `OPENAI_API_KEY` | (required) | OpenAI API key |
-| | `OPENAI_MODEL` | `gpt-4o-mini` | Model to use |
+| `backend/.env` | `GEMINI_API_KEY` | (required) | Gemini API key. If unset, the server still starts and `/explain` returns 503 |
+| | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Model to use |
 | | `BACKEND_TOKEN` | (empty) | Shared secret. When set, `/explain` accepts only requests that carry it |
 | | `BIND_ADDRESS` | `127.0.0.1:8081` | Address to listen on. If it is not set but `PORT` is, the server listens on `0.0.0.0:PORT` |
 | `frontend/.env` | `BACKEND_URL` | `http://127.0.0.1:8081` | URL of the backend, without a trailing slash |
@@ -68,7 +68,7 @@ npm run dev
 ### 1. Backend on Render
 
 1. In Render, choose **New > Blueprint** and select this repository. `render.yaml` is loaded.
-2. Enter your `OPENAI_API_KEY` when asked.
+2. Enter your `GEMINI_API_KEY` when asked.
 3. Copy the generated `BACKEND_TOKEN` from the service's **Environment** page.
 4. Open `/health` on the service URL and check that it shows `ok`.
 
@@ -81,8 +81,10 @@ On the free plan the service sleeps when idle, so the first request after a brea
 
 ## Security
 
-- The OpenAI key stays in the Rust server and never reaches the browser
-- `BACKEND_TOKEN` stops others from calling the Render API directly and using up your OpenAI credit
+- The Gemini key stays in the Rust server and never reaches the browser
+- `BACKEND_TOKEN` stops others from calling the Render API directly and using up your Gemini free-tier quota
+- On the free tier, Google may use what you send to improve its products, so the page asks users not to paste secrets
+- When the free-tier limit is reached, `/explain` returns 429 with a message
 - Input length and body size are limited; keys and pasted errors are not written to the log by the app
 
 ## Checks
