@@ -1,0 +1,19 @@
+# Render の Blueprint。Render のダッシュボードで「New > Blueprint」からこのリポジトリを選ぶと、
+# Rust のバックエンドが Docker で立ち上がります。
+services:
+  - type: web
+    name: error-atelier-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      # ダッシュボードで値を入れる（リポジトリには書かない）
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        value: gpt-4o-mini
+      # Vercel 側と同じ値を入れる合言葉。Render が自動で作るので、それを Vercel にもコピーする
+      - key: BACKEND_TOKEN
+        generateValue: true

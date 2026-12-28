@@ -29,7 +29,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse<
   const backendUrl = process.env.BACKEND_URL || 'http://127.0.0.1:8081'
   try {
     // Rust のバックエンド API に転送する
-    const response = await axios.post<Explanation>(`${backendUrl}/explain`, { error }, { timeout: 60_000 })
+    // 無料プランの Render は止まっていると起きるまで時間がかかるので、長めに待つ
+    const headers = process.env.BACKEND_TOKEN ? { 'x-backend-token': process.env.BACKEND_TOKEN } : undefined
+    const response = await axios.post<Explanation>(`${backendUrl}/explain`, { error }, { timeout: 55_000, headers })
     return res.status(200).json(response.data)
   } catch (e) {
     if (axios.isAxiosError(e) && e.response?.data?.message) {
