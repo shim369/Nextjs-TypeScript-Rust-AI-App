@@ -98,7 +98,7 @@ export default function GearScene({ busy }: Props) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.05
     renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    renderer.shadowMap.type = THREE.PCFShadowMap
     mount.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
@@ -170,9 +170,10 @@ export default function GearScene({ busy }: Props) {
     let theta = 0
     let speed = 0.25
     let frame = 0
-    const clock = new THREE.Clock()
-    const tick = () => {
-      const dt = Math.min(clock.getDelta(), 0.05)
+    const timer = new THREE.Timer()
+    const tick = (now?: number) => {
+      timer.update(now)
+      const dt = Math.min(timer.getDelta(), 0.05)
       const wanted = reduceMotion ? 0 : busyRef.current ? 2.4 : 0.25
       speed += (wanted - speed) * Math.min(1, dt * 3)
       theta += speed * dt
