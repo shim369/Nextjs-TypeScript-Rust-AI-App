@@ -7,9 +7,9 @@ use std::env;
 const MAX_INPUT_CHARS: usize = 8000;
 
 /// モデルを環境変数で指定しなかったときの既定値
-const DEFAULT_MODEL: &str = "gpt-4o-mini";
+const DEFAULT_MODEL: &str = "gemini-3.5-flash-lite";
 
-const OPENAI_URL: &str = "https://api.openai.com/v1/chat/completions";
+const GEMINI_BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta/models";
 
 const SYSTEM_PROMPT: &str = r#"あなたはプログラミングのエラーを日本語で解説するアシスタントです。
 ユーザーが貼り付けたエラーメッセージやスタックトレースを読み、次のキーを持つ JSON オブジェクトだけを返してください。
@@ -44,7 +44,8 @@ struct ErrorBody {
 
 struct AppState {
     client: Client,
-    api_key: String,
+    /// 未設定でもサーバーは起動し、/explain が設定不足を返す
+    api_key: Option<String>,
     model: String,
     /// 設定されていれば、リクエストの x-backend-token がこれと一致するものだけ受け付ける
     backend_token: Option<String>,
@@ -97,9 +98,19 @@ async fn explain(
         return bad_request("エラーメッセージが長すぎます。8000 文字以内にしてください。");
     }
 
-    match fetch_explanation(&state, input).await {
+    let Some(api_key) = state.api_key.as_deref() else {
+        return HttpResponse::ServiceUnavailable().json(ErrorBody {
+            message: "サーバーに GEMINI_API_KEY が設定されていません。".to_string(),
+        });
+    };
+
+    match fetch_explanation(&state, api_key, input).await {
         Ok(explanation) => HttpResponse::Ok().json(explanation),
-        Err(e) => {
+        Err(FetchError::RateLimited) => HttpResponse::TooManyRequests().json(ErrorBody {
+            message: "無料枠の回数の上限に達しました。少し時間をおいてからもう一度お試しください。"
+                .to_string(),
+        }),
+        Err(FetchError::Other(e)) => {
             // API キーや入力本文はログに出さない
             eprintln!("explain failed: {}", e);
             HttpResponse::BadGateway().json(ErrorBody {
@@ -110,53 +121,80 @@ async fn explain(
     }
 }
 
-async fn fetch_explanation(state: &AppState, input: &str) -> Result<Explanation, String> {
+enum FetchError {
+    /// Gemini の回数制限（HTTP 429）
+    RateLimited,
+    Other(String),
+}
+
+async fn fetch_explanation(
+    state: &AppState,
+    api_key: &str,
+    input: &str,
+) -> Result<Explanation, FetchError> {
     let body = serde_json::json!({
-        "model": state.model,
-        "response_format": { "type": "json_object" },
-        "messages": [
-            { "role": "system", "content": SYSTEM_PROMPT },
-            { "role": "user", "content": input }
-        ]
+        "systemInstruction": { "parts": [{ "text": SYSTEM_PROMPT }] },
+        "contents": [{ "role": "user", "parts": [{ "text": input }] }],
+        "generationConfig": { "responseMimeType": "application/json" }
     });
+    let url = format!("{}/{}:generateContent", GEMINI_BASE_URL, state.model);
 
     let response = state
         .client
-        .post(OPENAI_URL)
-        .bearer_auth(&state.api_key)
+        .post(&url)
+        .header("x-goog-api-key", api_key)
         .json(&body)
         .send()
         .await
-        .map_err(|e| format!("request error: {}", e))?;
+        .map_err(|e| FetchError::Other(format!("request error: {}", e)))?;
 
     let status = response.status();
+    if status.as_u16() == 429 {
+        return Err(FetchError::RateLimited);
+    }
     let json: serde_json::Value = response
         .json()
         .await
-        .map_err(|e| format!("invalid response body: {}", e))?;
+        .map_err(|e| FetchError::Other(format!("invalid response body: {}", e)))?;
 
     if !status.is_success() {
         let detail = json["error"]["message"].as_str().unwrap_or("unknown error");
-        return Err(format!("OpenAI API returned {}: {}", status, detail));
+        return Err(FetchError::Other(format!(
+            "Gemini API returned {}: {}",
+            status, detail
+        )));
     }
 
-    let content = json["choices"][0]["message"]["content"]
-        .as_str()
-        .ok_or_else(|| "no content in response".to_string())?;
+    if let Some(reason) = json["promptFeedback"]["blockReason"].as_str() {
+        return Err(FetchError::Other(format!("prompt blocked: {}", reason)));
+    }
 
-    serde_json::from_str::<Explanation>(content)
-        .map_err(|e| format!("invalid JSON from model: {}", e))
+    let text = json["candidates"][0]["content"]["parts"][0]["text"]
+        .as_str()
+        .ok_or_else(|| FetchError::Other("no text in response".to_string()))?;
+
+    serde_json::from_str::<Explanation>(text)
+        .map_err(|e| FetchError::Other(format!("invalid JSON from model: {}", e)))
 }
 
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
     dotenvy::from_path(".env").ok();
 
-    // OPENAI_API_KEY を優先し、なければ以前の名前 CHATGPT_API_KEY を使う
-    let api_key = env::var("OPENAI_API_KEY")
-        .or_else(|_| env::var("CHATGPT_API_KEY"))
-        .expect("OPENAI_API_KEY (or CHATGPT_API_KEY) must be set");
-    let model = env::var("OPENAI_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.to_string());
+    let api_key = env::var("GEMINI_API_KEY")
+        .ok()
+        .filter(|k| !k.trim().is_empty());
+    if api_key.is_none() {
+        // 止まらずに起動し、原因が分かるようにログを残す
+        eprintln!(
+            "WARNING: GEMINI_API_KEY is not set. /explain will return 503 until it is set \
+             (on Render: Environment > GEMINI_API_KEY)."
+        );
+    }
+    let model = env::var("GEMINI_MODEL")
+        .ok()
+        .filter(|m| !m.trim().is_empty())
+        .unwrap_or_else(|| DEFAULT_MODEL.to_string());
     // BIND_ADDRESS > PORT（Render などが渡す）> ローカル用の既定値
     let bind_address = env::var("BIND_ADDRESS").unwrap_or_else(|_| match env::var("PORT") {
         Ok(port) => format!("0.0.0.0:{}", port),

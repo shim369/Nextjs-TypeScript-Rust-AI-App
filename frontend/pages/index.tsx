@@ -23,7 +23,7 @@ type Status = 'idle' | 'loading' | 'done' | 'error'
 const STEPS = [
   { num: 'I', title: '読む', lines: ['Next.js が', 'エラーを受け取る'] },
   { num: 'II', title: '探す', lines: ['Rust が', '要点をまとめて渡す'] },
-  { num: 'III', title: '直す', lines: ['GPT が', '直し方を書く'] },
+  { num: 'III', title: '直す', lines: ['Gemini が', '直し方を書く'] },
 ]
 
 function today() {
@@ -104,7 +104,7 @@ export default function Home() {
         <title>The Error Atelier — エラーを、ていねいにほどく。</title>
         <meta
           name="description"
-          content="エラーメッセージを貼るだけで、原因・場所・直し方を日本語で解説します。Next.js × Rust × GPT。"
+          content="エラーメッセージを貼るだけで、原因・場所・直し方を日本語で解説します。Next.js × Rust × Gemini。"
         />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="icon" href="/favicon.ico" />
@@ -126,7 +126,7 @@ export default function Home() {
           <div className={styles.doubleRule} />
           <div className={styles.subRow}>
             <span>No. 01</span>
-            <span>Next.js · Rust · GPT</span>
+            <span>Next.js · Rust · Gemini</span>
             <span>{new Date().getFullYear()}</span>
           </div>
         </header>
@@ -175,6 +175,10 @@ export default function Home() {
                   </button>
                 </div>
               </div>
+              <p className={styles.notice}>
+                貼った内容は Google の Gemini API に送られ、無料枠では Google のサービス改善に使われることがあります。
+                パスワードや API キーなど、秘密の情報は貼らないでください。
+              </p>
             </div>
 
             <figure className={styles.figure}>
