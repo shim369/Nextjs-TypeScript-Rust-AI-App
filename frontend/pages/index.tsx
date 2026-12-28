@@ -113,7 +113,7 @@ export default function Home() {
       <div className={`${styles.page} ${serif.className}`}>
         <header className={styles.masthead}>
           <div className={styles.mastRow}>
-            <span className={styles.brand}>ChatGPT Demo</span>
+            <span className={styles.brand}>Gemini Demo</span>
             <span className={styles.title}>THE ERROR ATELIER</span>
             <nav className={styles.nav}>
               <a href="#report">仕組み</a>
@@ -298,7 +298,7 @@ export default function Home() {
         </main>
 
         <footer className={styles.footer}>
-          <span>ChatGPT Demo — The Error Atelier</span>
+          <span>Gemini Demo — The Error Atelier</span>
           <button type="button" className={styles.link} onClick={scrollTop}>
             ↑ ページの先頭へ
           </button>
