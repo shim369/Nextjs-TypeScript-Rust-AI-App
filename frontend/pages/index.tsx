@@ -118,7 +118,7 @@ export default function Home() {
             <nav className={styles.nav}>
               <a href="#report">仕組み</a>
               <a href="#report">使用例</a>
-              <a href="https://github.com/shim369/Nextjs-TypeScript-Rust-ChatGPT-App" target="_blank" rel="noreferrer">
+              <a href="https://github.com/shim369/Nextjs-TypeScript-Rust-AI-App" target="_blank" rel="noreferrer">
                 GitHub
               </a>
             </nav>
