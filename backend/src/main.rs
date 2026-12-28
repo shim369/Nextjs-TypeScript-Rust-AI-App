@@ -1,4 +1,4 @@
-use actix_web::{web, App, HttpResponse, HttpServer, Responder};
+use actix_web::{web, App, HttpRequest, HttpResponse, HttpServer, Responder};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::env;
@@ -46,6 +46,23 @@ struct AppState {
     client: Client,
     api_key: String,
     model: String,
+    /// 設定されていれば、リクエストの x-backend-token がこれと一致するものだけ受け付ける
+    backend_token: Option<String>,
+}
+
+/// 長さの違いで中身が分からないよう、全体を比べる
+fn token_matches(expected: &str, given: &str) -> bool {
+    let a = expected.as_bytes();
+    let b = given.as_bytes();
+    let mut diff = (a.len() != b.len()) as u8;
+    for i in 0..a.len().max(b.len()) {
+        diff |= a.get(i).copied().unwrap_or(0) ^ b.get(i).copied().unwrap_or(0);
+    }
+    diff == 0
+}
+
+async fn health() -> impl Responder {
+    HttpResponse::Ok().body("ok")
 }
 
 fn bad_request(message: &str) -> HttpResponse {
@@ -54,7 +71,24 @@ fn bad_request(message: &str) -> HttpResponse {
     })
 }
 
-async fn explain(state: web::Data<AppState>, req: web::Json<ExplainRequest>) -> impl Responder {
+async fn explain(
+    http: HttpRequest,
+    state: web::Data<AppState>,
+    req: web::Json<ExplainRequest>,
+) -> impl Responder {
+    if let Some(expected) = &state.backend_token {
+        let given = http
+            .headers()
+            .get("x-backend-token")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("");
+        if !token_matches(expected, given) {
+            return HttpResponse::Unauthorized().json(ErrorBody {
+                message: "この API は直接呼び出せません。".to_string(),
+            });
+        }
+    }
+
     let input = req.error.trim();
     if input.is_empty() {
         return bad_request("エラーメッセージを入力してください。");
@@ -121,14 +155,25 @@ async fn main() -> std::io::Result<()> {
         .or_else(|_| env::var("CHATGPT_API_KEY"))
         .expect("OPENAI_API_KEY (or CHATGPT_API_KEY) must be set");
     let model = env::var("OPENAI_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.to_string());
-    let bind_address = env::var("BIND_ADDRESS").unwrap_or_else(|_| "127.0.0.1:8081".to_string());
+    // BIND_ADDRESS > PORT（Render などが渡す）> ローカル用の既定値
+    let bind_address = env::var("BIND_ADDRESS").unwrap_or_else(|_| match env::var("PORT") {
+        Ok(port) => format!("0.0.0.0:{}", port),
+        Err(_) => "127.0.0.1:8081".to_string(),
+    });
+    let backend_token = env::var("BACKEND_TOKEN").ok().filter(|t| !t.is_empty());
 
-    println!("Starting server at {} (model: {})", bind_address, model);
+    println!(
+        "Starting server at {} (model: {}, token check: {})",
+        bind_address,
+        model,
+        if backend_token.is_some() { "on" } else { "off" }
+    );
 
     let state = web::Data::new(AppState {
         client: Client::new(),
         api_key,
         model,
+        backend_token,
     });
 
     HttpServer::new(move || {
@@ -136,6 +181,7 @@ async fn main() -> std::io::Result<()> {
             .app_data(state.clone())
             .app_data(web::JsonConfig::default().limit(64 * 1024))
             .service(web::resource("/explain").route(web::post().to(explain)))
+            .service(web::resource("/health").route(web::get().to(health)))
     })
     .bind(bind_address)?
     .run()

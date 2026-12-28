@@ -40,3 +40,43 @@
    バックエンドの URL を変える場合は `BACKEND_URL` を設定します。
 
 3. ブラウザで http://localhost:3000 を開き、エラーを貼って「解説する」を押します。
+
+## 公開する（画面は Vercel、Rust は Render）
+
+Vercel は Actix Web のように動き続けるサーバーを置けないため、Rust のバックエンドは Render に置きます。
+ブラウザは Vercel の `/api/explain` だけを呼び、そこから Render の Rust サーバーへ転送します。
+
+```
+ブラウザ ──▶ Vercel (Next.js, /api/explain) ──▶ Render (Rust, /explain) ──▶ OpenAI API
+```
+
+### 1. Render にバックエンドを置く
+
+1. Render にログインし、**New > Blueprint** でこのリポジトリを選ぶ（`render.yaml` が読み込まれる）
+2. `OPENAI_API_KEY` を聞かれたら、OpenAI の API キーを入れる
+3. 作成後、サービスの **Environment** に自動で作られた `BACKEND_TOKEN` の値を控える
+4. サービスの URL（例: `https://error-atelier-backend.onrender.com`）を控え、`/health` を開いて `ok` と出るか確かめる
+
+無料プランは使われない時間が続くと止まり、次の 1 回目は起きるまで時間がかかることがあります。
+
+### 2. Vercel に画面を置く
+
+1. Vercel の **Add New > Project** でこのリポジトリを選ぶ
+2. **Root Directory** を `frontend` にする
+3. **Environment Variables** に次の 2 つを入れる
+   - `BACKEND_URL`: Render のサービスの URL（末尾の `/` なし）
+   - `BACKEND_TOKEN`: Render で控えた値
+4. **Deploy** を押す
+
+`BACKEND_TOKEN` は、Vercel 以外から Render の API を直接呼ばれて OpenAI の料金を使われないための合言葉です。
+ローカルでは設定しなくても動きます。
+
+### 環境変数のまとめ
+
+| 置き場所 | 名前 | 内容 |
+|---|---|---|
+| Render | `OPENAI_API_KEY` | OpenAI の API キー |
+| Render | `OPENAI_MODEL` | 使うモデル（既定 `gpt-4o-mini`） |
+| Render | `BACKEND_TOKEN` | 合言葉（Render が自動で作る） |
+| Vercel | `BACKEND_URL` | Render のサービスの URL |
+| Vercel | `BACKEND_TOKEN` | Render と同じ合言葉 |
