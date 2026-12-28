@@ -206,7 +206,9 @@
 
 .canvas {
   width: 100%;
-  aspect-ratio: 76 / 64;
+  min-width: 0;
+  aspect-ratio: 16 / 11;
+  overflow: hidden;
 }
 
 .caption {
@@ -509,6 +511,10 @@
 
   .figure {
     order: -1;
+  }
+
+  .canvas {
+    aspect-ratio: 16 / 9;
   }
 
   .caption {

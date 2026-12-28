@@ -140,7 +140,11 @@ export default function GearScene({ busy }: Props) {
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-    renderer.setSize(mount.clientWidth, mount.clientHeight)
+    // 大きさは CSS だけで決める（canvas に px の大きさを付けると、外側の箱が縮めなくなる）
+    renderer.setSize(mount.clientWidth, mount.clientHeight, false)
+    renderer.domElement.style.display = 'block'
+    renderer.domElement.style.width = '100%'
+    renderer.domElement.style.height = '100%'
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.05
@@ -210,7 +214,8 @@ export default function GearScene({ busy }: Props) {
     const onResize = () => {
       const w = mount.clientWidth
       const h = mount.clientHeight
-      renderer.setSize(w, h)
+      if (w === 0 || h === 0) return
+      renderer.setSize(w, h, false)
       camera.aspect = w / h
       fitCamera(camera, points)
     }
@@ -260,5 +265,9 @@ export default function GearScene({ busy }: Props) {
     }
   }, [])
 
-  return <div ref={mountRef} style={{ width: '100%', height: '100%' }} aria-hidden="true" />
+  return <div
+      ref={mountRef}
+      style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}
+      aria-hidden="true"
+    />
 }
